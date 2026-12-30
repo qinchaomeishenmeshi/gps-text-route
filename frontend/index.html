@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RouteText Studio · GPS 跑图文字路线规划器</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <link rel="stylesheet" href="/static/styles.css?v=4" />
+</head>
+<body>
+  <div class="app-shell" id="app-shell">
+    <!-- Left Control Sidebar -->
+    <aside class="sidebar" id="sidebar" aria-label="路线规划控制面板">
+      <header class="brand-header">
+        <div class="brand-id">
+          <div class="brand-logo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 18c2-6 5-12 8-12s4 12 8 6" />
+              <circle cx="4" cy="18" r="2" fill="currentColor" />
+              <circle cx="20" cy="12" r="2" fill="currentColor" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="brand-title">RouteText Studio</h1>
+            <p class="brand-subtitle">OSM 真实路网 · 弹性贴路 · GPX 跑图规划</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button
+            type="button"
+            id="open-settings-btn"
+            class="icon-btn"
+            title="底图与 Google Maps 设置"
+            aria-label="打开底图与 Google Maps 设置"
+          >
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            id="collapse-sidebar-btn"
+            class="icon-btn"
+            title="收起侧边栏以全屏编辑地图"
+            aria-label="收起侧边栏"
+          >
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Sidebar Tab Bar -->
+      <nav class="sidebar-tabs" role="tablist" aria-label="功能分页">
+        <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="plan">
+          1. 规划与方案
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="tweak">
+          2. 微调与图层
+        </button>
+      </nav>
+
+      <div class="sidebar-scroll">
+        <!-- TAB 1: Plan & Candidates -->
+        <div id="tab-plan" class="tab-pane">
+          <section class="panel-card">
+            <div class="step-label">
+              <span class="step-badge">1</span>
+              <span>城市或定位</span>
+              <span id="coords-display" class="meta-pill mono">34.8235, 113.7335</span>
+            </div>
+            <div class="search-row">
+              <input
+                id="location-input"
+                type="search"
+                placeholder="输入城市或地标，如：郑州北龙湖"
+                value="郑州北龙湖"
+                autocomplete="off"
+              />
+              <button type="button" id="search-btn" class="btn-secondary">搜索</button>
+              <button type="button" id="locate-btn" class="btn-secondary" title="浏览器定位当前位置">定位</button>
+            </div>
+            <ul id="geocode-results" class="geocode-list" hidden></ul>
+            <div class="preset-chips" id="preset-chips"></div>
+          </section>
+
+          <section class="panel-card">
+            <div class="step-label">
+              <span class="step-badge">2</span>
+              <span>目标文案与排布</span>
+            </div>
+            <div class="field-group">
+              <label for="text-input">路线文字（支持 0-9、A-Z、-、♡）</label>
+              <input
+                id="text-input"
+                type="text"
+                maxlength="18"
+                placeholder="例如：2026-2027 或 2026 或 LOVE"
+                value="2026-2027"
+              />
+              <div class="quick-texts">
+                <button type="button" class="chip-btn" data-text="2026-2027">2026-2027</button>
+                <button type="button" class="chip-btn" data-text="2026">2026</button>
+                <button type="button" class="chip-btn" data-text="2027">2027</button>
+                <button type="button" class="chip-btn" data-text="LOVE">LOVE</button>
+                <button type="button" class="chip-btn" data-text="RUN">RUN</button>
+              </div>
+            </div>
+
+            <div class="two-col">
+              <div class="field-group">
+                <label for="layout-mode">排布方式</label>
+                <select id="layout-mode">
+                  <option value="auto" selected>自动寻优（推荐）</option>
+                  <option value="curved">弧线环路跟随</option>
+                  <option value="bent">折角弹性贴路</option>
+                  <option value="single">单行弹性贴路</option>
+                  <option value="stacked">双行弹性叠排</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="radius-select">搜索半径</label>
+                <select id="radius-select">
+                  <option value="2200">2.2 km（紧凑街区）</option>
+                  <option value="3200" selected>3.2 km（标准推荐）</option>
+                  <option value="4500">4.5 km（长距离）</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <div class="slider-head">
+                <label for="target-km-input">期望总里程（0 = 自动贴合街区）</label>
+                <span id="target-km-val" class="mono">自动</span>
+              </div>
+              <input id="target-km-input" type="range" min="0" max="42" step="1" value="0" />
+            </div>
+
+            <button type="button" id="plan-btn" class="btn-primary">
+              <span class="btn-spinner" id="plan-spinner" hidden></span>
+              <span id="plan-btn-text">自动规划对应路线</span>
+            </button>
+            <p id="status-msg" class="status-msg" role="status" aria-live="polite"></p>
+          </section>
+
+          <section class="panel-card" id="results-section" hidden>
+            <div class="step-label">
+              <span class="step-badge">3</span>
+              <span>推荐路线方案</span>
+              <span id="network-stats" class="meta-pill"></span>
+            </div>
+            <div id="route-cards" class="route-cards"></div>
+          </section>
+        </div>
+
+        <!-- TAB 2: Fine-tuning & Layer Controls -->
+        <div id="tab-tweak" class="tab-pane" hidden>
+          <section class="panel-card" id="tweak-section">
+            <div class="step-label">
+              <span class="step-badge">✎</span>
+              <span>整体尺寸与倾角</span>
+            </div>
+            <div class="tweak-grid">
+              <div class="field-group">
+                <div class="slider-head">
+                  <label for="tweak-width">单字基准宽度</label>
+                  <span id="tweak-width-val" class="mono">380m</span>
+                </div>
+                <input id="tweak-width" type="range" min="140" max="800" step="10" value="380" />
+              </div>
+
+              <div class="field-group">
+                <div class="slider-head">
+                  <label for="tweak-height">单字基准高度</label>
+                  <span id="tweak-height-val" class="mono">520m</span>
+                </div>
+                <input id="tweak-height" type="range" min="180" max="1100" step="10" value="520" />
+              </div>
+
+              <div class="field-group">
+                <div class="slider-head">
+                  <label for="tweak-angle">整体倾角</label>
+                  <span id="tweak-angle-val" class="mono">0°</span>
+                </div>
+                <input id="tweak-angle" type="range" min="-90" max="90" step="1" value="0" />
+              </div>
+
+              <div class="field-group" id="tweak-bend-wrap">
+                <div class="slider-head">
+                  <label for="tweak-bend">折角 / 弧度</label>
+                  <span id="tweak-bend-val" class="mono">-36°</span>
+                </div>
+                <input id="tweak-bend" type="range" min="-70" max="70" step="1" value="-36" />
+              </div>
+            </div>
+          </section>
+
+          <!-- Selected single-glyph fine-tuning box -->
+          <section id="glyph-editor" class="panel-card glyph-editor-card" hidden>
+            <div class="glyph-editor-head">
+              <span>当前选中：<strong id="glyph-editor-label">-</strong></span>
+              <button type="button" id="glyph-editor-close" class="chip-btn">完成</button>
+            </div>
+            <div class="field-group">
+              <div class="slider-head">
+                <label for="glyph-width">该字宽度</label>
+                <span id="glyph-width-val" class="mono">380m</span>
+              </div>
+              <input id="glyph-width" type="range" min="100" max="800" step="10" value="380" />
+            </div>
+            <div class="field-group">
+              <div class="slider-head">
+                <label for="glyph-height">该字高度</label>
+                <span id="glyph-height-val" class="mono">520m</span>
+              </div>
+              <input id="glyph-height" type="range" min="120" max="1000" step="10" value="520" />
+            </div>
+            <div class="field-group">
+              <div class="slider-head">
+                <label for="glyph-angle">该字倾角</label>
+                <span id="glyph-angle-val" class="mono">0°</span>
+              </div>
+              <input id="glyph-angle" type="range" min="-90" max="90" step="1" value="0" />
+            </div>
+          </section>
+
+          <section class="panel-card">
+            <div class="step-label">
+              <span>手动拖拽指南与图层显示</span>
+            </div>
+            <div class="toggle-row">
+              <label class="checkbox-label" for="toggle-ideal">
+                <input type="checkbox" id="toggle-ideal" class="visually-hidden-fallback" checked />
+                <span>显示理想字形蓝色参考线</span>
+              </label>
+              <label class="checkbox-label" for="toggle-milestones">
+                <input type="checkbox" id="toggle-milestones" class="visually-hidden-fallback" checked />
+                <span>显示公里里程桩与起终点</span>
+              </label>
+            </div>
+            <ul class="guide-list">
+              <li><strong>拖单字</strong>：拖动蓝色字符圆点单独挪动单个字；点选可调该字宽高倾角。</li>
+              <li><strong>拖拐点</strong>：拖动白色圆点改走隔壁街道；点击橙线插入新拐点；右键白点删除。</li>
+              <li><strong>右键地图</strong>：可重新指定搜索中心；按 <kbd>Cmd/Ctrl + Z</kbd> 随时撤销。</li>
+            </ul>
+          </section>
+        </div>
+      </div>
+
+      <!-- Sticky Action Footer -->
+      <footer class="sidebar-footer" id="sidebar-footer">
+        <button type="button" id="play-route-btn" class="btn-secondary btn-play" disabled title="沿真实路线动态模拟试跑">
+          ▶ 试跑
+        </button>
+        <button type="button" id="export-gpx-btn" class="btn-export" disabled>
+          导出 GPX
+        </button>
+        <button type="button" id="open-gmaps-link-btn" class="btn-secondary" title="在 Google Maps 新标签页查看此位置">
+          Maps ↗
+        </button>
+      </footer>
+    </aside>
+
+    <!-- Main Map Area -->
+    <main class="map-stage">
+      <button
+        type="button"
+        id="expand-sidebar-btn"
+        class="floating-expand-btn"
+        hidden
+        title="展开控制面板"
+        aria-label="展开控制面板"
+      >
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="9 18 15 12 9 6" />
+        </svg>
+        <span>展开面板</span>
+      </button>
+
+      <div class="map-toolbar">
+        <div class="toolbar-left">
+          <div class="basemap-switcher" role="group" aria-label="底图切换">
+            <button type="button" class="basemap-btn active" data-basemap="satellite">卫星图</button>
+            <button type="button" class="basemap-btn" data-basemap="streets">街道图</button>
+            <button type="button" class="basemap-btn" data-basemap="dark">暗色图</button>
+            <button type="button" class="basemap-btn" data-basemap="gmaps" id="gmaps-basemap-btn">Google</button>
+          </div>
+
+          <div class="edit-switcher" role="group" aria-label="手动拖拽微调模式">
+            <button type="button" class="edit-btn active" data-edit="preview" title="清爽浏览并可整体平移">预览</button>
+            <button type="button" class="edit-btn" data-edit="glyphs" title="单独拖动或缩放任意一个字符">拖单字</button>
+            <button type="button" class="edit-btn" data-edit="waypoints" title="拖动、插入或右键删除任意路线拐点">拖拐点</button>
+            <button type="button" class="edit-undo-btn" id="undo-btn" disabled title="撤销上一步手动拖拽 (Ctrl/Cmd+Z)">撤销</button>
+          </div>
+        </div>
+
+        <div id="active-route-hud" class="route-hud" hidden>
+          <span class="hud-badge" id="hud-text">2026-2027</span>
+          <span class="hud-item"><strong id="hud-km">--</strong> km</span>
+          <span class="hud-sep">·</span>
+          <span class="hud-item">综合 <strong id="hud-score">--</strong></span>
+          <span class="hud-sep">·</span>
+          <span class="hud-item">约 <strong id="hud-time">--</strong> 分</span>
+          <span id="hud-play-km" class="hud-play-pill" hidden>0.0 km</span>
+        </div>
+      </div>
+
+      <div id="edit-banner" class="edit-banner" hidden></div>
+
+      <div id="leaflet-map" class="map-canvas"></div>
+      <div id="google-map" class="map-canvas" hidden></div>
+    </main>
+  </div>
+
+  <!-- Native Modal Dialog for Google Maps Key & Preferences -->
+  <dialog id="settings-dialog" closedby="any" aria-labelledby="settings-title">
+    <form method="dialog" class="dialog-body" id="settings-form">
+      <div class="dialog-head">
+        <h1 id="settings-title">底图与 Google Maps 设置</h1>
+        <button type="submit" value="cancel" class="icon-btn" aria-label="关闭设置">✕</button>
+      </div>
+      <p class="dialog-desc">
+        本工具默认使用 <strong>免费免 Key 的 Esri 卫星图 / OpenStreetMap 路网</strong>（0 费用、免绑卡）。
+        如果你有自己的 Google Maps JavaScript API Key，填在下面即可一键切换为 Google Maps 底图。
+      </p>
+      <div class="field-group">
+        <label for="gmaps-key-input">Google Maps API Key（仅保存在本地浏览器 localStorage）</label>
+        <input
+          id="gmaps-key-input"
+          type="password"
+          placeholder="AIzaSy...（留空则仅使用免费底图）"
+          autocomplete="off"
+          autofocus
+        />
+      </div>
+      <div class="field-group">
+        <label class="checkbox-label" for="gmaps-gcj-toggle">
+          <input type="checkbox" id="gmaps-gcj-toggle" class="visually-hidden-fallback" checked />
+          <span>中国大陆使用 Google Maps 街道模式时自动做 WGS-84 → GCJ-02 纠偏</span>
+        </label>
+      </div>
+      <div class="dialog-actions">
+        <button type="submit" value="cancel" class="btn-secondary">取消</button>
+        <button type="submit" value="save" class="btn-primary">保存设置</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script src="/static/app.js?v=4"></script>
+</body>
+</html>
